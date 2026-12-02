@@ -26,6 +26,12 @@ AI 能力提升的统一仓库。后续所有学习资料、代码、笔记、�
 - 变量：`BAILIAN_API_KEY`、`BAILIAN_BASE_URL`、`BAILIAN_MODEL_DEFAULT`、`BAILIAN_MODEL_CODE`、`BAILIAN_MODEL_FAST`
 - 自检：`python3 scripts/bailian_check.py`，一条命令确认密钥、端点、模型、额度
 
+## 远端仓库
+
+- 地址：`git@github.com:whelp/ai-journey.git`，主分支 `main`
+- **走 SSH，不要用 https**：本机到 GitHub 的 443 直连不通，22 端口正常。clone 其他仓库也用 SSH 地址
+- `.env` 已在 `.gitignore` 中，`git status` 里看不到它是正常的
+
 ## 约定
 
 - 每关开工前先确认本关的红线（见 `docs/AI使用边界约定.md`），再动手。
