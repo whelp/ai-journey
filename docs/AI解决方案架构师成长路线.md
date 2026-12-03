@@ -485,7 +485,7 @@ ai-journey/
 
 | 周  | Java 侧                           | Python 侧                          | 交付        |
 | -- | -------------------------------- | --------------------------------- | --------- |
-| W1 | 用 Spring Boot 写个 50 行 REST 接口跑起来 | 环境搭好，语法过一遍（变量/循环/函数/文件读写/异常），写个文件批处理小工具             | 两个能跑的最小项目 |
+| W1 | 用 Spring Boot 写个最小 REST 接口跑起来 | 环境搭好，语法过一遍（变量/循环/函数/文件读写/异常），写个文件批处理小工具             | 两个能跑的最小项目 |
 | W2 | git 工作流（分支 / PR / 冲突）完整走一遍       | 类型注解、pydantic、异常处理、uv 管理依赖        | 一次完整 PR   |
 | W3 | Java 直接 HTTP 调本地 Ollama（不上框架）    | Python 调 Ollama + 结构化输出，做 "工单分类器" | 两端都能调通模型  |
 | W4 | Spring AI 接 Ollama，写流式 SSE 接口    | asyncio 基础 + 流式消费                 | 终端与 curl 都能看到逐字输出 |
@@ -493,8 +493,10 @@ ai-journey/
 ### W1：跑起来
 
 **Java**
-- [ ] 用 Spring Initializr 建工程（JDK 17 + Maven + Spring Web），写一个 `GET /hello` 返回 JSON（含 name、message、timestamp 三个字段）。
-- [ ] **完成标志**：`mvn spring-boot:run` 启动无报错，浏览器打开 `http://localhost:8080/hello` 能看到 JSON。
+- [ ] 用 Spring Initializr 建工程（Maven、Java 17、Spring Web），包名自定。生成后先原样跑一次 `mvn spring-boot:run`，确认空工程能起来，再动手写。
+- [ ] 写 `record HelloResponse(String name, String message, String timestamp)`：`timestamp` 取 `Instant.now().toString()`，`name`、`message` 先写死。用 record 不用手写 getter/setter，顺便把这玩意儿是什么搞清（面试会问）。
+- [ ] 写 `HelloController`，`@GetMapping("/hello")` 返回 `HelloResponse`。
+- [ ] **完成标志**：`mvn spring-boot:run` 启动无报错，`curl http://localhost:8080/hello`（或浏览器直接打开）返回类似 `{"name":"ai-journey","message":"warmup ok","timestamp":"2026-12-02T08:15:30Z"}`，三个字段都在。
 
 **Python**
 - [ ] 装 Python 3.11 + uv，写一个文件批处理脚本（例如把某目录下所有 `.txt` 统一加前缀/后缀）。
