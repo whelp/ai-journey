@@ -8,7 +8,7 @@ public record HelloResponse(
 
         String name,
 
-        String msesage,
+        String message,
 
         @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
         Instant timestamp
