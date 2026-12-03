@@ -43,3 +43,5 @@ models/
 data/
 *.sqlite
 *.db
+
+test_files/
