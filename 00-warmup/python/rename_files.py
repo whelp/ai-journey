@@ -1,18 +1,60 @@
+from typing import ClassVar
+
+from pydantic import Field
 import os
 import sys
-def rename_file_suffix(folder_path="test_files", prefix="W1_", suffix="_demo"):
-    if os.path.isabs(folder_path):
-        if not os.path.exists(folder_path):
-            print("文件目录不存在")
-            return
-    else:
-        if not os.path.exists(os.path.join(os.getcwd(), folder_path)):
-            print("文件目录不存在")
-            return
-    
-    filenames = os.listdir(folder_path)
+from pydantic_settings import BaseSettings, SettingsConfigDict, CliApp
 
-    count = 0
+
+# 重命名配置参数
+class RenameConfig(BaseSettings):
+    # 定义参数从哪获取
+    model_config: ClassVar[SettingsConfigDict] = SettingsConfigDict(
+        env_prefix="RENAME_",
+        cli_parse_args=True,
+        cli_kebab_case=True,
+        extra='ignore',        #忽略未定义的字段
+        env_file=".env"
+    )
+
+    folder_path: str = Field("test_files", description="目标文件夹路径")
+    prefix: str = Field("W1_", description="文件重命名前缀")
+    suffix: str = Field("_demo", description="文件重命名后缀")
+
+# 重命名文件名
+def rename_file(config: RenameConfig) -> None:
+    """
+    config: 接收环境遍历，命令行参数等配置参数。
+    无返回值
+    """
+    # 读取三个配置参数
+    folder_path = config.folder_path
+    prefix = config.prefix
+    suffix = config.suffix
+
+    # 文件目录不存在
+    if not os.path.isabs(folder_path):
+        # 如果传参文件目录路径不是绝对路径则根据当前程序执行所在目录拼接相对目录路径
+        folder_path = os.path.join(os.getcwd(), folder_path)
+    
+    try:
+        filenames = os.listdir(folder_path)
+    except FileNotFoundError:
+        print(f"错误：路径 '{folder_path}' 不存在。")
+        sys.exit(1)
+    except NotADirectoryError:
+        print(f"错误：路径 '{folder_path}' 不是一个目录")
+        sys.exit(1)
+    except PermissionError:
+        print(f"错误：路径 '{folder_path}' 没有读取权限")
+        sys.exit(1)
+    except OSError:
+        print(f"错误：访问 '{folder_path}' 路径发生错误")
+        sys.exit(1)
+
+    # 遍历文件夹中所有文件
+    success_size = 0
+    error_size = 0
     for filename in filenames: 
         if not filename.endswith(".txt") or not os.path.isfile(os.path.join(folder_path, filename)):
             continue
@@ -27,28 +69,24 @@ def rename_file_suffix(folder_path="test_files", prefix="W1_", suffix="_demo"):
                 new_filename = f"{new_filename}{suffix}"
             new_filename = f"{new_filename}.txt"
             if os.path.exists(os.path.join(folder_path, new_filename)):
-                print(f"当前文件{new_filename}已存在")
+                print(f"警告：当前文件{new_filename}已存在")
                 continue
-            os.rename(os.path.join(folder_path, filename), os.path.join(folder_path, new_filename))
-            count = count + 1
-    print(f"处理了{count}个文件")
+            try:
+                os.rename(os.path.join(folder_path, filename), os.path.join(folder_path, new_filename))
+            except PermissionError:
+                print(f"错误：目录 '{folder_path}' 下重命名文件 '{filename}' 权限不足")
+                error_size = error_size + 1
+                continue
 
+            success_size = success_size + 1
+    print(f"提示：处理了{success_size}个文件")
+    if error_size > 0:
+        print(f"提示：有{error_size}个文件处理失败")
+        sys.exit(1)
 
+# 主函数
 if __name__ == "__main__":
-    if len(sys.argv) > 1:
-        if len(sys.argv) >= 2:
-            folder_path = sys.argv[1]
-        else:
-            folder_path="test_files"
-        if len(sys.argv) >= 3:
-            prefix = sys.argv[2]
-        else:
-            prefix="W1_"
-        if len(sys.argv) >= 4:
-            suffix = sys.argv[3]
-        else:
-            suffix="_demo"
-        rename_file_suffix(folder_path, prefix, suffix)
-    else:
-        rename_file_suffix()
+     # 自动支持 --help，自动显示 Field 中的 description
+    config = CliApp.run(RenameConfig)
+    rename_file(config)
     
