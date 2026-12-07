@@ -3,11 +3,16 @@ package com.whelp.aijourney.warmupapi.controller;
 import org.springframework.web.bind.annotation.RestController;
 import com.whelp.aijourney.warmupapi.dto.OllamaGenerateRequest;
 
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.Map;
+
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -38,7 +43,7 @@ public class OllamaController {
                         "properties": {
                             "category": {
                                 "type": "string",
-                                "enum": ["网络故障", "资费问题", "设备故障", "其他"]
+                                "enum": ["故障", "其他"]
                             }
                         },
                         "required": ["category"]
@@ -70,6 +75,11 @@ public class OllamaController {
                     "调用失败，响应码：" + httpResponse.statusCode() + " -> Body：" + httpResponse.body());
         }
 
-        return httpResponse.body();
+        JsonNode respMap = new ObjectMapper().readTree(httpResponse.body());
+        if (respMap.has("response")) {
+            return respMap.get("response").asString();
+        } else {
+            throw new IllegalArgumentException("没有response参数 -> " + httpResponse.body());
+        }
     }
 }

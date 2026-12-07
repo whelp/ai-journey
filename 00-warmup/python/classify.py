@@ -17,7 +17,7 @@ def classify(model_name:str ="qwen3:8b", question :str = ""):
                         "properties": {
                             "category": {
                                 "type": "string",
-                                "enum": ["网络故障", "资费问题", "设备故障", "其他"]
+                                "enum": ["故障", "其他"]
                             }
                         },
                         "required": ["category"]
@@ -26,7 +26,8 @@ def classify(model_name:str ="qwen3:8b", question :str = ""):
         stream= False,
         think= False
     )
-    print(resp)
+    if resp.response:
+        return resp.response
 
 
 if __name__ == "__main__":
@@ -34,4 +35,5 @@ if __name__ == "__main__":
     parser.add_argument("-m", "--model-name", type=str, default="qwen3:8b", help="模型名称")
     parser.add_argument("-q", "--question", type=str, required=True, help="用户问题")
     args = parser.parse_args()
-    classify(args.model_name, args.question)
+    response = classify(args.model_name, args.question)
+    print(response)
