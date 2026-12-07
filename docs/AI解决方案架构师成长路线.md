@@ -544,6 +544,8 @@ ai-journey/
 
 ### W4：流式输出
 
+> 细化条款见 `docs/需求/W4-流式输出.md`，验收以该文件第 6 节 A 表为准。本节只保留能力目标。
+
 **Java**
 - [ ] 引入 Spring AI + Ollama starter，把 W3 的 classify 改成一个流式 SSE 接口（token 逐个返回）。
 - [ ] **完成标志**：curl 能看到 token 逐字返回，不是一次性出结果。
