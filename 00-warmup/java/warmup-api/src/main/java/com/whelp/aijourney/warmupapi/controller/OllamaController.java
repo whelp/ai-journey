@@ -43,7 +43,7 @@ public class OllamaController {
                         },
                         "required": ["category"]
                     },
-                    "options": {"temperature": 0, "num_predict": 2000},
+                    "options": {"temperature": 0, "num_predict": 128},
                     "stream": false,
                     "think": false
                 }
