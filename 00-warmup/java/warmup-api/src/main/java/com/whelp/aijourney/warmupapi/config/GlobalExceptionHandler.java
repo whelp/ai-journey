@@ -10,6 +10,7 @@ import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import com.whelp.aijourney.warmupapi.dto.ErrorResponse;
 
@@ -19,9 +20,19 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class GlobalExceptionHandler {
 
+    /**
+     * 资源没找到单独处理为404
+     * @param e
+     * @return
+     */
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<Void> handle404Exception(Exception e){
+        return ResponseEntity.notFound().build();
+    }
+
 
     /**
-     * 兜底异常处理，统一处理为500-系统级未知错误
+     * 客户端请求异常处理，统一处理为4xx
      * @param e
      * @return
      */
@@ -44,14 +55,14 @@ public class GlobalExceptionHandler {
 
         //4. 具体异常采用不用的编码和消息提示。
         if (e instanceof HttpMessageNotReadableException){
-            code = "INVALID_JSON";
+            code = "INVALID_INPUT";
             message = "JSON格式错误，请检查请求体";
         } else if (e instanceof HttpRequestMethodNotSupportedException) {
             message = "请求方法不支持";
             code = "METHOD_NOT_ALLOWED";
         } else if (e instanceof IllegalArgumentException) {
             message = e.getMessage();
-            code = "ILLEGAL_ARGUMENT";
+            code = "INVALID_INPUT";
         }
 
         //5. 返回统一友好提示
