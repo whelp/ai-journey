@@ -1,4 +1,10 @@
 package com.whelp.aijourney.warmupapi.dto;
 
-public record AdviceRequest(String modelName, String question) {
-}
+import jakarta.validation.constraints.NotBlank;
+
+public record AdviceRequest(String modelName,
+        @NotBlank(message = "问题不可为空") String question
+) {}
+
+
+

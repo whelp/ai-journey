@@ -4,7 +4,11 @@ import com.whelp.aijourney.warmupapi.dto.DeltaFrame;
 import com.whelp.aijourney.warmupapi.dto.DoneFrame;
 import com.whelp.aijourney.warmupapi.dto.ErrorFrame;
 import com.whelp.aijourney.warmupapi.dto.StreamFrame;
+import com.whelp.aijourney.warmupapi.dto.StreamStat;
+
 import lombok.extern.slf4j.Slf4j;
+
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
@@ -14,6 +18,7 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.time.Instant;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 
@@ -39,19 +44,17 @@ public class AdviceService {
      * @return
      */
     public Flux<StreamFrame> streamAdvice(String model, String question) {
+        log.info("处理问题建议：「{}」", question);
         StringBuilder fullText = new StringBuilder();
-        AtomicInteger chunkSize = new AtomicInteger(0);
-        final long elapsedStartMs = Instant.now().toEpochMilli();
+        StreamStat streamStat = new StreamStat(System.currentTimeMillis());
+        OllamaChatOptions.Builder chatOptions = OllamaChatOptions.builder();
+        if(StringUtils.isNotBlank(fullText)){
+            chatOptions.model(model);
+        }
         return chatClient
                 .prompt()
                 .user(question)
-                .options(OllamaChatOptions.builder()
-                        .model(model)
-                        .disableThinking()
-                        .maxTokens(1024)
-                        .temperature(0.3)
-                        .maxTokens(1024)
-                        .topP(0.8))
+                .options(chatOptions)
                 .stream()
                 .chatResponse()
                 .map((Function<ChatResponse, StreamFrame>) chatResponse -> {
@@ -63,11 +66,10 @@ public class AdviceService {
                     String text = result.getOutput().getText();
                     fullText.append(text);
                     if ("stop".equals(finishReason)) {
-                        long elapsedEndMs = Instant.now().toEpochMilli();
-                        int elapsedMs = (int) (elapsedEndMs - elapsedStartMs);
-                        return new DoneFrame("done", fullText.toString(), elapsedMs, chunkSize.intValue());
+                        streamStat.setElapsedEndMs(System.currentTimeMillis());
+                        return new DoneFrame("done", fullText.toString(), streamStat.getElapsedMs(), streamStat.getChunks());
                     } else {
-                        chunkSize.incrementAndGet();
+                        streamStat.setChunks(streamStat.getChunks() + 1);
                         return new DeltaFrame("delta", text);
                     }
                 })
@@ -77,6 +79,14 @@ public class AdviceService {
                 })
                 .doOnCancel(() -> {
                     log.info("客户端取消");
+                })
+                .doFinally(s -> {
+                    streamStat.setElapsedEndMs(System.currentTimeMillis());
+                    log.info("处理问题结束，模型: {}, 帧数: {}, 耗时: {}结束状态, 耗时：",
+                        chatOptions.build().getModel(),
+                        streamStat.getChunks(),
+                        streamStat.getElapsedMs(),
+                        s.name());
                 });
 
     }

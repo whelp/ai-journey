@@ -1,5 +1,6 @@
 package com.whelp.aijourney.warmupapi.controller;
 
+import jakarta.validation.Valid;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -24,8 +25,8 @@ public class AdviceController {
         this.adviceService = adviceService;
     }
 
-    @PostMapping(value = "/advice/stream", produces=MediaType.TEXT_EVENT_STREAM_VALUE)
-    public Flux<StreamFrame> adviceStream(@RequestBody AdviceRequest adviceRequest){
+    @PostMapping(value = "/ollama/advice/stream", produces=MediaType.TEXT_EVENT_STREAM_VALUE)
+    public Flux<StreamFrame> adviceStream(@Valid @RequestBody AdviceRequest adviceRequest){
         return this.adviceService.streamAdvice(adviceRequest.modelName(), adviceRequest.question());
     }
 }
