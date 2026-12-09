@@ -72,7 +72,11 @@ public class AdviceService {
                     }
                 })
                 .onErrorResume(e -> {
+                    log.error("处理数据失败：", e);
                     return Mono.just(new ErrorFrame("error", "UPSTREAM_UNAVAILABLE", e.getMessage()));
+                })
+                .doOnCancel(() -> {
+                    log.info("客户端取消");
                 });
 
     }

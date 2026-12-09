@@ -9,6 +9,7 @@ import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 
 import com.whelp.aijourney.warmupapi.dto.ErrorResponse;
 
@@ -56,6 +57,16 @@ public class GlobalExceptionHandler {
         //5. 返回统一友好提示
         return ResponseEntity.badRequest()
             .body(new ErrorResponse(code, message, traceId));
+    }
+
+    /**
+     * 异步请求客户端主动断开无法，服务端无法继续响应返回数据，只打印日志。
+     * @param e
+     * @return
+     */
+    @ExceptionHandler(AsyncRequestNotUsableException.class)
+    public void handleCancleException(Exception e){
+        log.warn("客户端不支持继续接收数据", e);
     }
 
 
