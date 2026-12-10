@@ -9,13 +9,11 @@ import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.ollama.api.OllamaChatOptions;
 import org.springframework.stereotype.Service;
-import org.springframework.web.reactive.function.client.WebClientRequestException;
 import org.springframework.web.reactive.function.client.WebClientResponseException;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.util.function.Function;
-import java.util.function.Predicate;
 
 /**
  * 大模型建议服务
@@ -52,6 +50,7 @@ public class AdviceService {
                 .options(chatOptions)
                 .stream()
                 .chatResponse()
+                // 将官方API的响应信息转化为业务数据格式StreamFrame
                 .map((Function<ChatResponse, StreamFrame>) chatResponse -> {
                     Generation result = chatResponse.getResult();
                     if (result == null) {
@@ -64,17 +63,18 @@ public class AdviceService {
                     }
                     return new DeltaFrame("delta", text);
                 })
+                // 剔除每一帧中空文本的数据
                 .filter(streamFrame -> {
                     if (streamFrame instanceof DeltaFrame) {
                         return StringUtils.isNotBlank(((DeltaFrame) streamFrame).content());
                     }
                     return true;
                 })
-                .concatWith(Mono.fromSupplier(() -> {
-                            streamStat.setElapsedEndMs(System.currentTimeMillis());
-                            return new DoneFrame("done", fullText.toString(),
-                                    streamStat.getElapsedMs(), streamStat.getChunks());
-                        }))
+                // 只会在正常onComplete执行完后调用此处逻辑，异常不会走，相当于for循环最后追加汇总数据。
+                .concatWith(Mono.fromSupplier(() ->
+                        new DoneFrame("done", fullText.toString(),
+                                streamStat.getElapsedMs(), streamStat.getChunks())))
+                // 相当于try-catch捕获的异常处理。
                 .onErrorResume(e -> {
                     if (hasConnectTimeoutException(e)) {
                         return Mono.just(new ErrorFrame("error", "UPSTREAM_TIMEOUT", "连接大模型超时"));
@@ -83,9 +83,11 @@ public class AdviceService {
                     }
                     return Mono.just(new ErrorFrame("error", "UPSTREAM_UNAVAILABLE", "读取数据失败"));
                 })
+                // 相当于外部取消事件触发。
                 .doOnCancel(() -> {
                     log.info("客户端取消");
                 })
+                // 不管什么情况，最后都会执行，异常或者正常处理完都会打印日志，相当于try-catch-finally中的finally兜底操作
                 .doFinally(s -> {
                     streamStat.setElapsedEndMs(System.currentTimeMillis());
                     log.info("处理问题结束，模型: {}, 帧数: {}, 耗时: {}，结束状态：{}",
