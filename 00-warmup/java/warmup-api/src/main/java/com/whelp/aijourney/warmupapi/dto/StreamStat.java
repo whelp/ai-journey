@@ -19,12 +19,12 @@ public class StreamStat {
         this.elapsedStartMs = elapsedStartMs;
     }
 
+    private String model;
     private long elapsedStartMs;
     private long elapsedEndMs;
-    private int elapsedMs;
     private int chunks;
 
-    public int getElapsedStartMs(){
+    public int getElapsedMs(){
         return (int) (this.elapsedEndMs - this.elapsedStartMs);
     };
 }

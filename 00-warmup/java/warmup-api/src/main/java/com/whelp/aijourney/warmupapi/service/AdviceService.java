@@ -5,15 +5,15 @@ import com.whelp.aijourney.warmupapi.dto.DoneFrame;
 import com.whelp.aijourney.warmupapi.dto.ErrorFrame;
 import com.whelp.aijourney.warmupapi.dto.StreamFrame;
 import com.whelp.aijourney.warmupapi.dto.StreamStat;
-
 import lombok.extern.slf4j.Slf4j;
-
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.ollama.api.OllamaChatOptions;
 import org.springframework.stereotype.Service;
+import reactor.core.CoreSubscriber;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
@@ -48,7 +48,7 @@ public class AdviceService {
         StringBuilder fullText = new StringBuilder();
         StreamStat streamStat = new StreamStat(System.currentTimeMillis());
         OllamaChatOptions.Builder chatOptions = OllamaChatOptions.builder();
-        if(StringUtils.isNotBlank(fullText)){
+        if (StringUtils.isNotBlank(model)) {
             chatOptions.model(model);
         }
         return chatClient
@@ -62,17 +62,15 @@ public class AdviceService {
                     if (result == null) {
                         return new ErrorFrame("error", "UPSTREAM_UNAVAILABLE", "读取数据流失败");
                     }
-                    String finishReason = result.getMetadata().getFinishReason();
                     String text = result.getOutput().getText();
                     fullText.append(text);
-                    if ("stop".equals(finishReason)) {
-                        streamStat.setElapsedEndMs(System.currentTimeMillis());
-                        return new DoneFrame("done", fullText.toString(), streamStat.getElapsedMs(), streamStat.getChunks());
-                    } else {
-                        streamStat.setChunks(streamStat.getChunks() + 1);
-                        return new DeltaFrame("delta", text);
-                    }
+                    streamStat.setElapsedEndMs(System.currentTimeMillis());
+                    streamStat.setChunks(streamStat.getChunks() + 1);
+                    return new DeltaFrame("delta", text);
                 })
+                .concatWith(Mono.fromSupplier(() ->
+                        new DoneFrame("done", fullText.toString(),
+                                streamStat.getElapsedMs(), streamStat.getChunks())))
                 .onErrorResume(e -> {
                     log.error("处理数据失败：", e);
                     return Mono.just(new ErrorFrame("error", "UPSTREAM_UNAVAILABLE", e.getMessage()));
@@ -82,11 +80,11 @@ public class AdviceService {
                 })
                 .doFinally(s -> {
                     streamStat.setElapsedEndMs(System.currentTimeMillis());
-                    log.info("处理问题结束，模型: {}, 帧数: {}, 耗时: {}结束状态, 耗时：",
-                        chatOptions.build().getModel(),
-                        streamStat.getChunks(),
-                        streamStat.getElapsedMs(),
-                        s.name());
+                    log.info("处理问题结束，模型: {}, 帧数: {}, 耗时: {}，结束状态：{}",
+                            chatOptions.build().getModel(),
+                            streamStat.getChunks(),
+                            streamStat.getElapsedMs(),
+                            s.name());
                 });
 
     }

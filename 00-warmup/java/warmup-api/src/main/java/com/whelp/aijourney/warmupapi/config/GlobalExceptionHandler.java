@@ -45,8 +45,6 @@ public class GlobalExceptionHandler {
             MethodArgumentNotValidException.class
     })
     public ResponseEntity<ErrorResponse> handle4xxException(Exception e) {
-        //1. 生成追踪ID
-        String traceId = UUID.randomUUID().toString();
 
         //2. 记录完整堆栈到日志
         log.info("客户端请求参数错误：{}", e.getMessage(), e);
@@ -72,7 +70,7 @@ public class GlobalExceptionHandler {
 
         //5. 返回统一友好提示
         return ResponseEntity.badRequest()
-                .body(new ErrorResponse(code, message, traceId));
+                .body(new ErrorResponse(code, message));
     }
 
     /**
