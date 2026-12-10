@@ -10,6 +10,7 @@ import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.ollama.api.OllamaChatOptions;
 import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.WebClientRequestException;
+import org.springframework.web.reactive.function.client.WebClientResponseException;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
@@ -73,11 +74,10 @@ public class AdviceService {
                         new DoneFrame("done", fullText.toString(),
                                 streamStat.getElapsedMs(), streamStat.getChunks())))
                 .onErrorResume(e -> {
-                    if(e instanceof WebClientRequestException){
-                        Throwable cause = e.getCause();
-                        if(cause instanceof ConnectTimeoutException){
-                            return Mono.just(new ErrorFrame("error", "UPSTREAM_TIMEOUT", "连接大模型超时"));
-                        }
+                    if (hasConnectTimeoutException(e)) {
+                        return Mono.just(new ErrorFrame("error", "UPSTREAM_TIMEOUT", "连接大模型超时"));
+                    }else if(e instanceof WebClientResponseException){
+                        return Mono.just(new ErrorFrame("error", "UPSTREAM_ERROR", "大模型响应异常"));
                     }
                     return Mono.just(new ErrorFrame("error", "UPSTREAM_UNAVAILABLE", "读取数据失败"));
                 })
@@ -93,5 +93,20 @@ public class AdviceService {
                             s.name());
                 });
 
+    }
+
+    /**
+     * 判断异常是否为超时异常
+     * @param e
+     * @return
+     */
+    private boolean hasConnectTimeoutException(Throwable e) {
+        if (e instanceof ConnectTimeoutException) {
+            return true;
+        } else if (e.getCause() != null) {
+            return hasConnectTimeoutException(e.getCause());
+        } else {
+            return false;
+        }
     }
 }
