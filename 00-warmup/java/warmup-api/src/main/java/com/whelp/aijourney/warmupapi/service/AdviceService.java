@@ -70,9 +70,11 @@ public class AdviceService {
                     }
                     return true;
                 })
-                .concatWith(Mono.fromSupplier(() ->
-                        new DoneFrame("done", fullText.toString(),
-                                streamStat.getElapsedMs(), streamStat.getChunks())))
+                .concatWith(Mono.fromSupplier(() -> {
+                            streamStat.setElapsedEndMs(System.currentTimeMillis());
+                            return new DoneFrame("done", fullText.toString(),
+                                    streamStat.getElapsedMs(), streamStat.getChunks());
+                        }))
                 .onErrorResume(e -> {
                     if (hasConnectTimeoutException(e)) {
                         return Mono.just(new ErrorFrame("error", "UPSTREAM_TIMEOUT", "连接大模型超时"));

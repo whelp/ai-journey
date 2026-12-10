@@ -1,9 +1,5 @@
 package com.whelp.aijourney.warmupapi.config;
 
-import java.util.UUID;
-
-import io.micrometer.tracing.TraceContext;
-import io.micrometer.tracing.Tracer;
 import org.slf4j.MDC;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -49,7 +45,7 @@ public class GlobalExceptionHandler {
     })
     public ResponseEntity<ErrorResponse> handle4xxException(Exception e) {
         //1. 生成追踪ID
-        String traceId = MDC.get("traceId");;
+        String traceId = MDC.get("traceId");
 
         //2. 记录完整堆栈到日志
         log.info("客户端请求参数错误：{}", e.getMessage(), e);
@@ -99,7 +95,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleException(Exception e) {
         //1. 生成追踪ID
-        String traceId = UUID.randomUUID().toString();
+        String traceId = MDC.get("traceId");
 
         //2. 记录完整堆栈到日志
         log.error("系统级内部错误「TraceId: {}」", traceId, e);
