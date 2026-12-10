@@ -1,26 +1,20 @@
 package com.whelp.aijourney.warmupapi.service;
 
-import com.whelp.aijourney.warmupapi.dto.DeltaFrame;
-import com.whelp.aijourney.warmupapi.dto.DoneFrame;
-import com.whelp.aijourney.warmupapi.dto.ErrorFrame;
-import com.whelp.aijourney.warmupapi.dto.StreamFrame;
-import com.whelp.aijourney.warmupapi.dto.StreamStat;
+import com.whelp.aijourney.warmupapi.dto.*;
+import io.netty.channel.ConnectTimeoutException;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.ai.chat.client.ChatClient;
-import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.ollama.api.OllamaChatOptions;
 import org.springframework.stereotype.Service;
-import reactor.core.CoreSubscriber;
+import org.springframework.web.reactive.function.client.WebClientRequestException;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
-import java.time.Instant;
-import java.util.UUID;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
+import java.util.function.Predicate;
 
 /**
  * 大模型建议服务
@@ -60,20 +54,32 @@ public class AdviceService {
                 .map((Function<ChatResponse, StreamFrame>) chatResponse -> {
                     Generation result = chatResponse.getResult();
                     if (result == null) {
-                        return new ErrorFrame("error", "UPSTREAM_UNAVAILABLE", "读取数据流失败");
+                        return new DeltaFrame("delta", null);
                     }
                     String text = result.getOutput().getText();
-                    fullText.append(text);
-                    streamStat.setElapsedEndMs(System.currentTimeMillis());
-                    streamStat.setChunks(streamStat.getChunks() + 1);
+                    if (StringUtils.isNotBlank(text)) {
+                        fullText.append(text);
+                        streamStat.setChunks(streamStat.getChunks() + 1);
+                    }
                     return new DeltaFrame("delta", text);
+                })
+                .filter(streamFrame -> {
+                    if (streamFrame instanceof DeltaFrame) {
+                        return StringUtils.isNotBlank(((DeltaFrame) streamFrame).content());
+                    }
+                    return true;
                 })
                 .concatWith(Mono.fromSupplier(() ->
                         new DoneFrame("done", fullText.toString(),
                                 streamStat.getElapsedMs(), streamStat.getChunks())))
                 .onErrorResume(e -> {
-                    log.error("处理数据失败：", e);
-                    return Mono.just(new ErrorFrame("error", "UPSTREAM_UNAVAILABLE", e.getMessage()));
+                    if(e instanceof WebClientRequestException){
+                        Throwable cause = e.getCause();
+                        if(cause instanceof ConnectTimeoutException){
+                            return Mono.just(new ErrorFrame("error", "UPSTREAM_TIMEOUT", "连接大模型超时"));
+                        }
+                    }
+                    return Mono.just(new ErrorFrame("error", "UPSTREAM_UNAVAILABLE", "读取数据失败"));
                 })
                 .doOnCancel(() -> {
                     log.info("客户端取消");
