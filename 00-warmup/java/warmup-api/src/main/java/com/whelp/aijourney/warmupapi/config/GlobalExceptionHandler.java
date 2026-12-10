@@ -2,6 +2,9 @@ package com.whelp.aijourney.warmupapi.config;
 
 import java.util.UUID;
 
+import io.micrometer.tracing.TraceContext;
+import io.micrometer.tracing.Tracer;
+import org.slf4j.MDC;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -45,6 +48,8 @@ public class GlobalExceptionHandler {
             MethodArgumentNotValidException.class
     })
     public ResponseEntity<ErrorResponse> handle4xxException(Exception e) {
+        //1. 生成追踪ID
+        String traceId = MDC.get("traceId");;
 
         //2. 记录完整堆栈到日志
         log.info("客户端请求参数错误：{}", e.getMessage(), e);
@@ -70,7 +75,7 @@ public class GlobalExceptionHandler {
 
         //5. 返回统一友好提示
         return ResponseEntity.badRequest()
-                .body(new ErrorResponse(code, message));
+                .body(new ErrorResponse(code, message, traceId));
     }
 
     /**
@@ -80,7 +85,7 @@ public class GlobalExceptionHandler {
      * @return
      */
     @ExceptionHandler(AsyncRequestNotUsableException.class)
-    public void handleCancleException(Exception e) {
+    public void handleCancelException(Exception e) {
         log.warn("客户端不支持继续接收数据", e);
     }
 
