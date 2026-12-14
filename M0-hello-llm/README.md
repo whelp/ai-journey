@@ -1,4 +1,4 @@
-# 01-hello-llm —— M0 环境验收
+# M0-hello-llm —— M0 环境验收
 
 M0 阶段只验证"环境能不能用"，不练写码。三条链路跑通即可进复健期。
 
@@ -6,7 +6,7 @@ M0 阶段只验证"环境能不能用"，不练写码。三条链路跑通即可
 
 ```bash
 cd ~/whelp/ai-journey
-./.venv/bin/python 01-hello-llm/check_env.py
+./.venv/bin/python M0-hello-llm/check_env.py
 ```
 
 依赖：仓库根的 `.venv`（已装 `ollama` SDK）、`.env`（百炼密钥）。

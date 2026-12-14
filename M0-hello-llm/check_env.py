@@ -2,7 +2,7 @@
 """M0 验收脚本：本地模型 / 结构化输出 / 云 API 三项连通性检查。
 
 用法（在仓库根目录）：
-    .venv/bin/python 01-hello-llm/check_env.py
+    .venv/bin/python M0-hello-llm/check_env.py
 
 判定标准（对应路线文档 §5.2 四项通过标准）：
     1. 本地模型能回话

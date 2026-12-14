@@ -439,19 +439,33 @@ print(json.loads(r['message']['content']))
 ```
 ai-journey/
 ├─ README.md              总索引：每个项目一句话 + 怎么跑
-├─ 00-notes/              周记、博客草稿、市场关键词表
+├─ docs/                  路线文档、对比表、架构图、压测报告
+├─ scripts/               环境自检、批量评测、数据清洗
+├─ 00-notes/              周记、博客草稿、自录回答、市场关键词表
+│   ├─ 周记/
+│   ├─ 博客草稿/
+│   └─ 自录回答/
 ├─ 00-warmup/             复健期（前 4 周）练习代码
 │   ├─ java/              W1 REST 接口、W3 调 Ollama、W4 Spring AI 流式
 │   └─ python/            W1 批处理、W2 pydantic/uv、W3 工单分类、W4 asyncio
-├─ 01-hello-llm/          M0 验收脚本
-├─ 02-rag/
-│   ├─ eval/questions.json
-│   ├─ eval/results/
-│   └─ README.md
-├─ 03-agent/
-├─ 04-spring-ai/          Java 侧
-└─ docs/                  对比表、架构图、压测报告
+├─ M0-hello-llm/           M0 验收脚本
+├─ M1-A-structured-output/ M1-A 结构化输出函数库 + eval
+│   ├─ src/
+│   └─ eval/
+├─ M1-B-rag/               M1-B RAG 项目
+├─ M1-C-agent/             M1-C：手写 ReAct / LangGraph / MCP
+├─ M1-D-integration/       M1-D 整合项目
+├─ M1-E-local-deploy/      M1-E 本地部署认知
+├─ M2-A-evaluation/        M2-A 评估体系
+├─ M2-B-inference-deploy/  M2-B 推理与部署、云上压测、成本表
+├─ M2-C-production-architecture/  M2-C：生产级架构（Spring AI / MCP 网关）
+├─ M3-label/               M3 标签、深度项目、PR 记录
+└─ M4-market/              M4 市场兑换、简历两版、面试记录
 ```
+
+**命名规则**：顶层项目目录只能是路线中已有的 M 或子里程碑，加 `00-*` 支撑目录。各 M 目录彼此平级，不互相嵌套；技术名词（Spring AI、MCP、Java）和 `eval/` 只能作为所属 M 目录的子内容，不单独占顶层。
+
+**交付物归位**：路线里的 6 类通关证据、G1/G2/G3 产出、简历/博客/PR 的固定路径见 `README.md` 的“交付物归位表”。
 
 **README 规则**：每个子项目必须能在 3 条命令内跑起来。做不到说明环境耦合了，回头拆。
 
