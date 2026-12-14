@@ -5,7 +5,7 @@
 
 ## 1. 背景与目标
 
-M0 的 `check_env.py` 已跑通本地模型、云 API、结构化输出 10 条，但暴露一个真问题：`priority` 返回 `1000000000000000`。JSON 合法、integer 类型也对、schema 校验也过，但业务上完全离谱。根因是 schema 只写了 `{"type": "integer"}`，没有 `minimum` / `maximum`。
+本阶段的已知失败样本（历史环境验收中记录）：一次结构化输出返回 `{"category":"故障","priority":1000000000000000}`。JSON 合法、字段类型是 integer、只按 `{"type": "integer"}` 做 schema 校验也会通过，但业务上完全离谱。M1-A 必须把这类“合法但错误”的输出挡住，不依赖任何历史脚本是否存在。
 
 W4 解决的是"流怎么出"；M1-A 解决两件事：
 
@@ -14,11 +14,17 @@ W4 解决的是"流怎么出"；M1-A 解决两件事：
 
 目标交付：3 组 Prompt 对照实验记录 + 1 个结构化输出函数库 + 1 张成本/延迟表。
 
+### 1.1 场景边界（仅作背景，不参与验收）
+
+本关的下游假设是工单系统：把客户自然语言打成 `category` + `priority`，供后续派单或转智能体使用。问题可能在多轮中出现，但路由时机、追问话术、多智能体实现、SLA、报表都属于后续阶段，不在 M1-A。M1-A 只交付打标函数及其三组实验、100 条评测、成本延迟表。
+
+> 注意：本关验收的是“结构稳定、字段合法、失败可分类”，不是分类准确率；`category` 判得对不对另关。
+
 ## 2. 用户故事
 
 - 作为开发者，我要看到改 `system/user`、`few-shot`、`temperature` 后输出怎么变，而不是只记一句"效果更好了"。
 - 作为调用方，我要一个函数：给一段工单文本，返回固定结构；非法输出能自动重试，最终失败能分类。
-- 作为复盘者，我要成本/首字延迟数字来自自己测，并写清测量口径，不能直接抄文档。
+- 作为复盘者，我要成本/首标签延迟数字来自自己测，并写清测量口径，不能直接抄文档。
 
 ## 3. 技术约束（T）
 
@@ -26,7 +32,7 @@ W4 解决的是"流怎么出"；M1-A 解决两件事：
 | -- | ---- | ---- |
 | T1 | 本单只做 Python 版函数库 | Java 版如要，另开需求单；不在本单夹带 |
 | T2 | 本地模型固定 `qwen3:8b`；云 API 用 `.env` 中的 `BAILIAN_*` | 地址、模型名、密钥、单价不写进代码 |
-| T3 | 主接口同步；测首字延迟时可临时 `stream=True` | 流式只用于计时，不作为本关功能交付 |
+| T3 | 主接口同步；测首标签延迟时可临时 `stream=True` | 流式只用于计时，不作为本关功能交付 |
 | T4 | 用 `ollama.Client.chat(..., format=SCHEMA)`，禁止字符串拼 JSON | schema 必须含 `enum` / `minimum` / `maximum` / `additionalProperties: false` / `required` |
 | T5 | 解析后必须业务校验 | `category` 必须在枚举内；`priority` 必须 1–5；多余字段拒绝 |
 | T6 | 重试上限 2 次（首次 + 1 次修复重试） | 解析/schema/业务失败才重试；网络或上游错误不重试，直接分类抛出 |
@@ -58,8 +64,8 @@ structure_text(text: str, *, model: str | None = None, max_attempts: int = 2) ->
 
 | 字段 | 类型 | 说明 |
 | -- | ---- | ---- |
-| `data.category` | string | 枚举：`账单` / `故障` / `咨询` |
-| `data.priority` | integer | 1–5 |
+| `data.category` | string | 枚举：`账单` / `故障` / `咨询` / `其他` |
+| `data.priority` | integer | 1–5；`category=其他` 时固定取 5 |
 | `raw` | string | 最后一次模型返回的原始文本，便于复盘 |
 | `attempts` | integer | 实际调用次数，1 或 2 |
 | `elapsed_ms` | integer | 从进入到返回的耗时 |
@@ -68,7 +74,7 @@ structure_text(text: str, *, model: str | None = None, max_attempts: int = 2) ->
 
 | 错误 | 触发条件 |
 | -- | ---- |
-| `InvalidInput` | 文本为空、超长、类型不对 |
+| `InvalidInput` | 文本为空、超长、类型不对；“你好”等非工单内容不算 |
 | `UpstreamUnavailable` | 连不上 Ollama 或云 API |
 | `UpstreamTimeout` | 超过配置超时 |
 | `ParseFailed` | 重试后仍不是合法 JSON |
@@ -83,27 +89,28 @@ structure_text(text: str, *, model: str | None = None, max_attempts: int = 2) ->
 | A3 | 每组自变量唯一 | 看参数列 | 一组只改一个变量，其余固定 | 同时改模型 + prompt + temperature |
 | A4 | 参数→效果结论 | 看每组一句话结论 | 3 条结论都能指回具体输出差异 | 写"感觉更稳" |
 | A5 | 严格 schema | 看 schema 定义 | `enum` / `minimum` / `maximum` / `additionalProperties: false` / `required` 齐全 | 只有 `type: integer` |
-| A6 | 业务校验兜底 | 用 M0 的 `priority=1000000000000000` 样本跑 | 被拒并触发重试 | schema 过就直接收 |
+| A6 | 业务校验兜底 | 用本文件背景里的固定样本：非法返回 `priority=1000000000000000`，直接喂给校验/重试逻辑；不依赖 `check_env.py` | 被拒并触发重试 | schema 过就直接收 |
 | A7 | 重试可观测 | 看返回的 `attempts` | 失败样本 `attempts=2`，成功样本 `attempts=1` | 重试了但看不出来 |
 | A8 | 100 条失败率 | `(ParseFailed + ValidationFailed) / 100` | < 2% | ≥ 2% 或分母不是 100 |
 | A9 | 错误可读 | 断网、超时、坏 JSON 各跑一次 | 分别得到对应错误类型 | 裸抛异常或只打印 `None` |
 | A10 | 配置外置 | 全局搜代码 | 无硬编码 IP、模型名、密钥、单价 | 写死在 `.py` 里 |
-| A11 | 成本/延迟自测 | 看测量表 | 首字延迟、总耗时、tokens、单价来源齐全；本地成本有计算式或"未测" | 抄文档数字、本地成本填 0 |
+| A11 | 成本/延迟自测 | 看测量表 | 首标签延迟（请求到合法标签 JSON）、总耗时、tokens、单价来源齐全；本地成本有计算式或"未测" | 抄文档数字、本地成本填 0 |
 | A12 | 边界清楚 | 看目录与提交 | 函数库不含评测数据；评测数据不进产品包 | 把 100 条样例塞进库里 |
 
 ## 7. 范围外（明确不做）
 
 - 不做 Java 版函数库（另开单）
-- 不做 RAG、多轮对话、前端页面、鉴权、限流
+- 不做派单编排、多智能体实现、追问话术、SLA、报表、异步通知
+- 不做 RAG、多轮会话状态、前端页面、鉴权、限流
 - 不追求 100% 解析成功；验收线是 < 2%
-- 云 API 的 `stream=True` 只用于测首字延迟，不作为 M1-A 功能交付
+- 云 API 的 `stream=True` 只用于测首标签延迟，不作为 M1-A 功能交付
 - 不改 W4 的 SSE 接口和 W3 的 `/ollama/classify`
 
 ## 8. 决策记录（已定，不再改）
 
-**D1 语言 → Python 优先。** W3/W4 的 Python 侧和 M0 的结构化输出问题都在这条链路；Java 版另开单，避免本单验收对象发散。
+**D1 语言 → Python 优先。** W3/W4 的 Python 侧都在结构化输出这条链路上；Java 版另开单，避免本单验收对象发散。
 
-**D2 `priority` 用 `enum: [1,2,3,4,5]`，不用裸 `integer`。** M0 已证明只写 `integer` 会放过 `1e15`。
+**D2 `priority` 用 `enum: [1,2,3,4,5]`，不用裸 `integer`。** 本文件背景里的失败样本证明，只写 `integer` 会放过 `1e15`。
 
 **D3 失败率定义 → 重试后仍失败才计失败。** 首次失败但重试成功，算成功，但 `attempts=2` 必须记录。
 
@@ -115,4 +122,4 @@ structure_text(text: str, *, model: str | None = None, max_attempts: int = 2) ->
 
 - 对照实验表：`编号 / 输入文本 / 变体 / 参数 / 输出片段 / 判定 / 一句话结论`
 - 100 条评测表：`编号 / 原始文本 / 解析成功 / schema 通过 / 业务校验通过 / 失败类型 / 重试次数`
-- 成本延迟表：`模型 / 输入条数 / 首字延迟中位数 / 总耗时中位数 / prompt tokens / completion tokens / 单价来源 / 单条成本`
+- 成本延迟表：`模型 / 输入条数 / 首标签延迟中位数 / 总耗时中位数 / prompt tokens / completion tokens / 单价来源 / 单条成本`
