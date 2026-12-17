@@ -28,6 +28,7 @@ from pathlib import Path
 from typing import Any, ClassVar
 
 import jsonschema
+from openai.types.chat.completion_create_params import ResponseFormat
 from pydantic import BaseModel, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -118,7 +119,7 @@ ValidationFailed = ValidationFailedError
 # TODO: parse 后业务校验：category 在枚举内、priority 1–5、多余字段拒绝（A6）
 #       背景里的失败样本 priority=1000000000000000 必须被这里挡住。
 
-SCHEMA = {
+SCHEMA: dict[str, object] = {
     "type": "object",
     "additionalProperties": False,
     "required": ["category", "priority"],
@@ -192,7 +193,6 @@ def structure_text(
         raise InvalidInputError("text")
 
     model_conf = ModelConf()
-    print(model_conf.model_dump_json())
     provider = model_conf.provider
     attempts = model_conf.attempts  # 总调用次数：1 或 2（首次 + 1 次修复重试）
     if attempts not in (1, 2):
@@ -285,7 +285,7 @@ def structure_text(
                         {"role": "user", "content": text},
                     ],
                     # 百炼 OpenAI 兼容模式用 response_format 约束 JSON（等价 ollama 的 format=SCHEMA）
-                    response_format={"type": "json_object"},
+                    response_format={"type": "json_schema", "json_schema": {"name": "response_schema", "strict": True, "schema": SCHEMA}},
                     stream=False,
                 )
                 message = openai_response.choices[0].message
